@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDT 静态铸造工具 (V13)</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #172033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 60px;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #1d4ed8;
+      color: #fff;
+      font-weight: 600;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .card h2 {
+      font-size: 15px;
+      margin: 0 0 12px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      word-break: break-all;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.18);
+    }
+    .row:last-child { border-bottom: none; }
+    .label { color: var(--muted); font-size: 13px; }
+    .value { font-size: 13px; text-align: right; }
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: var(--muted);
+    }
+    .status-ok { color: var(--ok); }
+    .status-warn { color: var(--warn); }
+    .status-err { color: var(--err); }
+    .btn {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+      color: #fff;
+      background: var(--primary);
+    }
+    .btn:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-secondary {
+      background: #334155;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #475569; }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(148,163,184,0.12); }
+    .field {
+      margin-bottom: 14px;
+    }
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .input-wrap {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    input[type="text"] {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 11px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="text"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    }
+    input::placeholder { color: #64748b; }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 5px;
+      line-height: 1.5;
+    }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .preview-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .preview-box .k {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .preview-box .v {
+      font-size: 13px;
+      font-weight: 600;
+      word-break: break-all;
+    }
+    .quick-tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .alert {
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+      display: none;
+      word-break: break-word;
+    }
+    .alert.show { display: block; }
+    .alert-warn {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fcd34d;
+    }
+    .alert-err {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .alert-ok {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #86efac;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .actions .btn { flex: 1; min-width: 140px; }
+    .history-list {
+      font-size: 12px;
+      color: var(--muted);
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .history-item {
+      padding: 8px 0;
+      border-bottom: 1px dashed rgba(148,163,184,0.18);
+    }
+    .history-item:last-child { border-bottom: none; }
+    a { color: #60a5fa; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    @media (max-width: 520px) {
+      body { padding: 14px 10px 40px; }
+      h1 { font-size: 18px; }
+      .card { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>
+      SDT 静态铸造工具
+      <span class="badge">V13 Lite</span>
+    </h1>
+    <button id="connectBtn" class="btn">连接权限钱包</button>
+  </header>
+
+  <!-- 合约与权限信息 -->
+  <div class="card">
+    <h2>1. 合约与权限状态</h2>
+
+    <div class="row">
+      <span class="label">合约地址</span>
+      <span class="value mono">
+        <span id="contractAddrText">0x6D48233405f7eB7248db76285C4E0e296969a5F1</span>
+        <button class="btn btn-ghost btn-sm" onclick="copyText('0x6D48233405f7eB7248db76285C4E0e296969a5F1')">复制</button>
+      </span>
+    </div>
+
+    <div class="row">
+      <span class="label">指定权限地址</span>
+      <span class="value mono">
+        <span id="operatorAddrText">0x0c45453196d3d14a2FbD77fD5c4E013CBaE3E753</span>
+        <button class="btn btn-ghost btn-sm" onclick="copyText('0x0c45453196d3d14a2FbD77fD5c4E013CBaE3E753')">复制</button>
+      </span>
+    </div>
+
+    <div class="row">
+      <span class="label">当前连接钱包</span>
+      <span class="value mono" id="walletDisplay">未连接</span>
+    </div>
+
+    <div class="row">
+      <span class="label">当前网络 / Chain ID</span>
+      <span class="value" id="networkDisplay">未检测</span>
+    </div>
+
+    <div class="row">
+      <span class="label">权限地址匹配</span>
+      <span class="value" id="operatorMatchStatus">—</span>
+    </div>
+
+    <div class="row">
+      <span class="label">合约链上状态</span>
+      <span class="value" id="contractStatus">未检测</span>
+    </div>
+
+    <div class="row">
+      <span class="label">社区基金地址 (20%)</span>
+      <span class="value mono" id="communityFundDisplay">—</span>
+    </div>
+  </div>
+
+  <!-- 铸造表单 -->
+  <div class="card">
+    <h2>2. 填写铸造参数</h2>
+
+    <div id="globalAlert" class="alert"></div>
+
+    <div class="field">
+      <label for="userAddress">接收地址 (userAddress) *</label>
+      <div class="input-wrap">
+        <input
+          id="userAddress"
+          type="text"
+          placeholder="0x 开头的 EVM 地址，例如 0x6f30e1a0ab55502d6254adbb22efdafdb78da217"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="button" class="btn btn-secondary" id="fillSelfBtn" title="填入当前连接的钱包地址">当前钱包</button>
+      </div>
+      <div class="hint">80% 的铸造量会进入这个地址；订单号不可重复。</div>
+    </div>
+
+    <div class="field">
+      <label for="pointOrderId">订单号 (pointOrderId) *</label>
+      <input
+        id="pointOrderId"
+        type="text"
+        placeholder="例如 TEST-2026-1214 或你的内部订单编号"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <div class="hint">不要使用已经铸造过的订单号；页面会提前检测是否已使用。</div>
+    </div>
+
+    <div class="field">
+      <label for="amountInput">铸造总数量（真实数量，直接输数字，不要自己补 18 个 0）*</label>
+      <input
+        id="amountInput"
+        type="text"
+        inputmode="decimal"
+        placeholder="例如：0.7 或 10 或 1000"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <div class="quick-tags">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="setAmount('0.7')">0.7</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="setAmount('1')">1</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="setAmount('10')">10</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="setAmount('100')">100</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="setAmount('1000')">1000</button>
+      </div>
+      <div class="hint">
+        页面会自动乘以 10^18 传给合约。<br />
+        合约逻辑：此总数量 × 80% 铸造给接收地址，× 20% 铸造给社区基金地址。
+      </div>
+    </div>
+
+    <div class="preview-grid">
+      <div class="preview-box">
+        <div class="k">传给合约的精确整数 (orderTokenAmount)</div>
+        <div class="v mono" id="previewWei">—</div>
+      </div>
+      <div class="preview-box">
+        <div class="k">接收地址实收 (80%)</div>
+        <div class="v mono" id="previewUser">—</div>
+      </div>
+      <div class="preview-box">
+        <div class="k">社区基金实收 (20%)</div>
+        <div class="v mono" id="previewCommunity">—</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="precheckBtn" type="button" class="btn btn-secondary">链上预检</button>
+      <button id="mintBtn" type="button" class="btn" disabled>确认并铸造</button>
+      <button id="clearBtn" type="button" class="btn btn-ghost">清空表单</button>
+    </div>
+  </div>
+
+  <!-- 最近记录 -->
+  <div class="card">
+    <h2>3. 本次页面操作记录</h2>
+    <div id="historyList" class="history-list">
+      暂无记录。
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ================== 固定配置 ==================
+  const CONTRACT_ADDRESS = "0x6D48233405f7eB7248db76285C4E0e296969a5F1";
+  const OPERATOR_ADDRESS  = "0x0c45453196d3d14a2FbD77fD5c4E013CBaE3E753";
+
+  // 只包含本页面需要用到的 ABI
+  const CONTRACT_ABI = [
+    // 核心铸造函数
+    "function mintPointDepositPrecise((address userAddress, string pointOrderId, uint256 orderTokenAmount) params) external",
+    // 预检辅助函数
+    "function paused() view returns (bool)",
+    "function communityFundAddress() view returns (address)",
+    "function processedOrders(bytes32) view returns (bool)",
+    "function blacklisted(address) view returns (bool)",
+    "function hasRole(bytes32 role, address account) view returns (bool)",
+    "function MINT_OPERATOR_ROLE() view returns (bytes32)",
+    "function version() view returns (string)",
+    "function mintLockDuration() view returns (uint256)",
+    "function unlockSellTime(address) view returns (uint256)"
+  ];
+
+  const CHAIN_INFO = {
+    1:      { name: "Ethereum Mainnet", explorer: "https://etherscan.io" },
+    56:     { name: "BNB Smart Chain",  explorer: "https://bscscan.com" },
+    137:    { name: "Polygon",          explorer: "https://polygonscan.com" },
+    42161:  { name: "Arbitrum One",     explorer: "https://arbiscan.io" },
+    10:     { name: "Optimism",         explorer: "https://optimistic.etherscan.io" },
+    8453:   { name: "Base",             explorer: "https://basescan.org" },
+    43114:  { name: "Avalanche C-Chain",explorer: "https://snowtrace.io" },
+    11155111:{ name: "Sepolia",         explorer: "https://sepolia.etherscan.io" },
+    97:     { name: "BSC Testnet",      explorer: "https://testnet.bscscan.com" }
+  };
+
+  // ================== DOM 元素 ==================
+  const connectBtn = document.getElementById("connectBtn");
+  const walletDisplay = document.getElementById("walletDisplay");
+  const networkDisplay = document.getElementById("networkDisplay");
+  const operatorMatchStatus = document.getElementById("operatorMatchStatus");
+  const contractStatus = document.getElementById("contractStatus");
+  const communityFundDisplay = document.getElementById("communityFundDisplay");
+  const globalAlert = document.getElementById("globalAlert");
+
+  const userAddressInput = document.getElementById("userAddress");
+  const pointOrderIdInput = document.getElementById("pointOrderId");
+  const amountInput = document.getElementById("amountInput");
+  const fillSelfBtn = document.getElementById("fillSelfBtn");
+
+  const previewWei = document.getElementById("previewWei");
+  const previewUser = document.getElementById("previewUser");
+  const previewCommunity = document.getElementById("previewCommunity");
+
+  const precheckBtn = document.getElementById("precheckBtn");
+  const mintBtn = document.getElementById("mintBtn");
+  const clearBtn = document.getElementById("clearBtn");
+  const historyList = document.getElementById("historyList");
+
+  // ================== 状态 ==================
+  let provider = null;
+  let signer = null;
+  let contract = null;
+  let currentAccount = null;
+  let currentChainId = null;
+
+  let chainState = {
+    contractExists: false,
+    paused: null,
+    version: "",
+    communityFund: "",
+    mintOperatorRole: null,
+    hasRole: false,
+    operatorExactMatch: false,
+    ready: false,
+    lastError: ""
+  };
+
+  // ================== 工具函数 ==================
+  function shortAddr(addr) {
+    if (!addr) return "";
+    return addr.slice(0, 6) + "..." + addr.slice(-4);
+  }
+
+  function setAlert(type, message) {
+    if (!message) {
+      globalAlert.className = "alert";
+      globalAlert.textContent = "";
+      return;
+    }
+    globalAlert.className = `alert show alert-${type}`;
+    globalAlert.textContent = message;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => {
+        setAlert("ok", "已复制：" + text);
+        setTimeout(() => setAlert("", ""), 1800);
+      }).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      setAlert("ok", "已复制：" + text);
+      setTimeout(() => setAlert("", ""), 1800);
+    } catch (e) {
+      setAlert("err", "复制失败，请手动复制。");
+    }
+    document.body.removeChild(ta);
+  }
+
+  function addHistory(type, content, txHash = "") {
+    const item = document.createElement("div");
+    item.className = "history-item";
+    const time = new Date().toLocaleString();
+    let html = `<strong>[${time}] ${type}</strong>：${content}`;
+    if (txHash && currentChainId && CHAIN_INFO[currentChainId]) {
+      const url = `${CHAIN_INFO[currentChainId].explorer}/tx/${txHash}`;
+      html += ` <a href="${url}" target="_blank" rel="noopener">查看交易</a>`;
+    }
+    item.innerHTML = html;
+
+    if (historyList.firstChild && historyList.firstChild.nodeType === Node.TEXT_NODE) {
+      historyList.innerHTML = "";
+    }
+    historyList.prepend(item);
+  }
+
+  function setAmount(val) {
+    amountInput.value = val;
+    updatePreview();
+    refreshReadyState();
+  }
+
+  // ================== 数量换算预览 ==================
+  function parseAmountToWei() {
+    if (!window.ethers) {
+      return { error: "ethers.js 尚未加载完成" };
+    }
+    const raw = (amountInput.value || "").replace(/,/g, "").trim();
+    if (!raw) {
+      return { empty: true };
+    }
+    // 禁止科学计数法 e/E
+    if (/[eE]/.test(raw)) {
+      return { error: "不要输入科学计数法（e/E），请直接输入普通数字，例如 0.7 或 100" };
+    }
+    if (!/^\d+(\.\d+)?$/.test(raw)) {
+      return { error: "数量格式不正确，请输入非负数字，例如 0.7、10、1000" };
+    }
+    try {
+      const wei = ethers.utils.parseUnits(raw, 18);
+      if (wei.lte(0)) {
+        return { error: "数量必须大于 0" };
+      }
+      return { raw, wei };
+    } catch (e) {
+      return { error: "小数位不能超过 18 位，或数字格式无效" };
+    }
+  }
+
+  function updatePreview() {
+    const parsed = parseAmountToWei();
+    if (parsed.empty) {
+      previewWei.textContent = "—";
+      previewUser.textContent = "—";
+      previewCommunity.textContent = "—";
+      return;
+    }
+    if (parsed.error) {
+      previewWei.textContent = parsed.error;
+      previewUser.textContent = "—";
+      previewCommunity.textContent = "—";
+      return;
+    }
+
+    const totalWei = parsed.wei;
+    const userWei = totalWei.mul(8000).div(10000);
+    const communityWei = totalWei.sub(userWei);
+
+    previewWei.textContent = totalWei.toString();
+    previewUser.textContent = ethers.utils.formatUnits(userWei, 18) + " SDT";
+    previewCommunity.textContent = ethers.utils.formatUnits(communityWei, 18) + " SDT";
+  }
+
+  // ================== 网络与合约读取 ==================
+  async function ensureWallet() {
+    if (!window.ethereum) {
+      throw new Error("未检测到浏览器钱包（MetaMask / OKX / Bitget 等）。请安装钱包扩展，或在钱包内置浏览器中打开本页面。");
+    }
+  }
+
+  async function initProviderAndContract() {
+    await ensureWallet();
+    provider = new ethers.providers.Web3Provider(window.ethereum, "any");
+    const network = await provider.getNetwork();
+    currentChainId = network.chainId;
+
+    // 显示网络名称
+    const info = CHAIN_INFO[currentChainId];
+    networkDisplay.textContent = info
+      ? `${info.name} (Chain ID: ${currentChainId})`
+      : `Unknown (Chain ID: ${currentChainId})`;
+
+    // 检查链上是否有合约代码
+    const code = await provider.getCode(CONTRACT_ADDRESS);
+    chainState.contractExists = code && code !== "0x";
+
+    if (!chainState.contractExists) {
+      chainState.ready = false;
+      contractStatus.innerHTML = `<span class="status-dot" style="background:var(--err)"></span><span class="status-err">当前网络未检测到合约代码，请切换到部署链</span>`;
+      communityFundDisplay.textContent = "—";
+      setAlert("err", `当前网络（Chain ID: ${currentChainId}）在合约地址处没有代码，请切换到 SDT 合约部署所在的网络。`);
+      return;
+    }
+
+    contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, provider);
+
+    // 读取基础状态
+    try {
+      const [paused, version, communityFund, roleBytes] = await Promise.all([
+        contract.paused(),
+        contract.version().catch(() => ""),
+        contract.communityFundAddress().catch(() => ethers.constants.AddressZero),
+        contract.MINT_OPERATOR_ROLE().catch(() => ethers.utils.id("MINT_OPERATOR_ROLE"))
+      ]);
+
+      chainState.paused = paused;
+      chainState.version = version;
+      chainState.communityFund = communityFund;
+      chainState.mintOperatorRole = roleBytes;
+
+      communityFundDisplay.textContent = communityFund || "—";
+
+      if (paused) {
+        contractStatus.innerHTML = `<span class="status-dot" style="background:var(--warn)"></span><span class="status-warn">合约已暂停 (paused)</span>`;
+      } else {
+        contractStatus.innerHTML = `<span class="status-dot" style="background:var(--ok)"></span><span class="status-ok">正常${version ? " (" + version + ")" : ""}</span>`;
+      }
+
+      if (communityFund === ethers.constants.AddressZero) {
+        setAlert("warn", "警告：合约中 communityFundAddress 当前是零地址，铸造给社区基金的 20% 可能会失败。请先确认合约管理员已设置 communityFundAddress。");
+      }
+    } catch (err) {
+      chainState.lastError = err.message || String(err);
+      contractStatus.innerHTML = `<span class="status-dot" style="background:var(--err)"></span><span class="status-err">读取失败</span>`;
+      setAlert("err", "读取合约状态失败：" + (err.message || err));
+    }
+
+    await refreshAccountAndRole();
+  }
+
+  async function refreshAccountAndRole() {
+    if (!provider) return;
+    try {
+      const accounts = await provider.listAccounts();
+      currentAccount = accounts && accounts.length ? accounts[0] : null;
+    } catch (e) {
+      currentAccount = null;
+    }
+
+    if (!currentAccount) {
+      walletDisplay.textContent = "未连接";
+      operatorMatchStatus.innerHTML = `<span class="status-dot" style="background:var(--muted)"></span><span>未连接</span>`;
+      fillSelfBtn.disabled = true;
+    } else {
+      walletDisplay.textContent = currentAccount;
+      fillSelfBtn.disabled = false;
+
+      const isOperator = currentAccount.toLowerCase() === OPERATOR_ADDRESS.toLowerCase();
+      chainState.operatorExactMatch = isOperator;
+
+      if (isOperator) {
+        operatorMatchStatus.innerHTML = `<span class="status-dot" style="background:var(--ok)"></span><span class="status-ok">已匹配权限地址</span>`;
+      } else {
+        operatorMatchStatus.innerHTML = `<span class="status-dot" style="background:var(--err)"></span><span class="status-err">不是指定权限地址</span>`;
+      }
+
+      // 再查链上 MINT_OPERATOR_ROLE
+      if (contract && chainState.mintOperatorRole) {
+        try {
+          const has = await contract.hasRole(chainState.mintOperatorRole, currentAccount);
+          chainState.hasRole = has;
+        } catch (e) {
+          chainState.hasRole = false;
+        }
+      }
+    }
+
+    refreshReadyState();
+  }
+
+  async function switchToWalletAccount() {
+    if (!window.ethereum) return;
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    if (!accounts || !accounts.length) {
+      setAlert("warn", "钱包未返回任何账户。");
+      return;
+    }
+    currentAccount = accounts[0];
+    await refreshAccountAndRole();
+    if (chainState.contractExists) {
+      await initProviderAndContract();
+    }
+  }
+
+  // ================== 表单校验与按钮状态 ==================
+  function validateForm() {
+    const userAddr = (userAddressInput.value || "").trim();
+    const orderId = (pointOrderIdInput.value || "").trim();
+    const parsedAmount = parseAmountToWei();
+
+    if (!window.ethers) {
+      return { ok: false, msg: "ethers.js 尚未加载完成，请刷新页面。" };
+    }
+    if (!currentAccount) {
+      return { ok: false, msg: "请先连接权限钱包。" };
+    }
+    if (!chainState.contractExists) {
+      return { ok: false, msg: "当前网络未检测到合约，请切换到部署网络。" };
+    }
+    if (chainState.paused === true) {
+      return { ok: false, msg: "合约当前处于暂停状态，无法铸造。" };
+    }
+    if (!chainState.operatorExactMatch) {
+      return { ok: false, msg: "当前连接的钱包不是指定权限地址 0x0c45...E753，无法铸造。" };
+    }
+    if (chainState.hasRole === false) {
+      return { ok: false, msg: "当前钱包未通过链上 MINT_OPERATOR_ROLE 检查。" };
+    }
+    if (!userAddr) {
+      return { ok: false, msg: "请填写接收地址。" };
+    }
+    if (!ethers.utils.isAddress(userAddr)) {
+      return { ok: false, msg: "接收地址格式不正确。" };
+    }
+    if (userAddr.toLowerCase() === ethers.constants.AddressZero) {
+      return { ok: false, msg: "接收地址不能是零地址。" };
+    }
+    if (!orderId) {
+      return { ok: false, msg: "请填写订单号。" };
+    }
+    if (parsedAmount.empty) {
+      return { ok: false, msg: "请填写铸造数量。" };
+    }
+    if (parsedAmount.error) {
+      return { ok: false, msg: parsedAmount.error };
+    }
+    // 软提示：避免误输成天文数字
+    const totalHuman = Number(parsedAmount.raw);
+    if (totalHuman > 100_000_000) {
+      return { ok: false, msg: "单次数量超过 1 亿，请确认是否把已带 18 个 0 的值又输入进来了。" };
+    }
+
+    return {
+      ok: true,
+      userAddr,
+      orderId,
+      wei: parsedAmount.wei,
+      rawAmount: parsedAmount.raw
+    };
+  }
+
+  function refreshReadyState() {
+    updatePreview();
+    const v = validateForm();
+    mintBtn.disabled = !v.ok;
+    if (!v.ok && v.msg) {
+      // 不主动覆盖已有成功/预检 alert，只在明显未连接/地址错误时提示
+    } else {
+      const cf = chainState.communityFund;
+      if (cf && cf.toLowerCase() === ethers.constants.AddressZero) {
+        setAlert("warn", "提醒：communityFundAddress 为零地址，20% 铸造可能失败。");
+      } else {
+        setAlert("", "");
+      }
+    }
+  }
+
+  // ================== 链上预检 ==================
+  async function runPrecheck(silent = false) {
+    const v = validateForm();
+    if (!v.ok) {
+      if (!silent) setAlert("warn", "预检未通过：" + v.msg);
+      return false;
+    }
+    if (!contract) {
+      if (!silent) setAlert("err", "合约尚未初始化。");
+      return false;
+    }
+
+    try {
+      const orderIdBytes32 = ethers.utils.keccak256(ethers.utils.toUtf8Bytes(v.orderId));
+      const [used, isBlacklisted, unlockTime, mintLockDur] = await Promise.all([
+        contract.processedOrders(orderIdBytes32),
+        contract.blacklisted(v.userAddr),
+        contract.unlockSellTime(v.userAddr).catch(() => ethers.BigNumber.from(0)),
+        contract.mintLockDuration().catch(() => ethers.BigNumber.from(0))
+      ]);
+
+      const now = Math.floor(Date.now() / 1000);
+
+      if (used) {
+        const msg = `订单号 "${v.orderId}" 已经铸造过（processedOrders = true），请更换订单号！`;
+        if (!silent) setAlert("err", msg);
+        addHistory("预检失败", msg);
+        return false;
+      }
+      if (isBlacklisted) {
+        const msg = `接收地址 ${shortAddr(v.userAddr)} 在黑名单中，无法铸造。`;
+        if (!silent) setAlert("err", msg);
+        addHistory("预检失败", msg);
+        return false;
+      }
+
+      let lockNote = "";
+      if (unlockTime.gt(now) && mintLockDur.gt(0)) {
+        lockNote = `；注意该地址已有解锁时间 ${new Date(unlockTime.toNumber() * 1000).toLocaleString()}，新铸造会叠加锁定数量`;
+      }
+
+      const msg = `预检通过：订单未使用、地址未被拉黑、权限正常${lockNote}。`;
+      if (!silent) {
+        setAlert("ok", msg);
+        addHistory("预检通过", `${v.rawAmount} SDT，订单 ${v.orderId}`);
+      }
+      return true;
+    } catch (err) {
+      const msg = "预检读取失败：" + (err.message || err);
+      if (!silent) setAlert("err", msg);
+      return false;
+    }
+  }
+
+  // ================== 执行铸造 ==================
+  async function executeMint() {
+    const v = validateForm();
+    if (!v.ok) {
+      setAlert("warn", v.msg);
+      return;
+    }
+
+    mintBtn.disabled = true;
+    precheckBtn.disabled = true;
+    mintBtn.textContent = "处理中...";
+
+    try {
+      // 先预检
+      const ok = await runPrecheck(true);
+      if (!ok) {
+        // runPrecheck silent 时没弹具体原因，这里再跑一次带提示或直接校验
+        // 为准确展示原因，再读取关键状态
+        const orderIdBytes32 = ethers.utils.keccak256(ethers.utils.toUtf8Bytes(v.orderId));
+        const used = await contract.processedOrders(orderIdBytes32);
+        if (used) {
+          setAlert("err", `订单号 "${v.orderId}" 已使用，已取消发送。`);
+        } else {
+          const bl = await contract.blacklisted(v.userAddr);
+          if (bl) {
+            setAlert("err", "接收地址在黑客名单中，已取消发送。");
+          } else {
+            setAlert("err", "链上预检未通过，已取消发送。");
+          }
+        }
+        return;
+      }
+
+      // 二次确认摘要
+      const confirmMsg =
+        `请确认铸造信息：\n\n` +
+        `接收地址：${v.userAddr}\n` +
+        `订单号：${v.orderId}\n` +
+        `真实总数量：${v.rawAmount} SDT\n` +
+        `合约入参 orderTokenAmount：${v.wei.toString()}\n` +
+        `接收地址实收(80%)：${ethers.utils.formatUnits(v.wei.mul(8000).div(10000), 18)} SDT\n` +
+        `社区基金实收(20%)：${ethers.utils.formatUnits(v.wei.sub(v.wei.mul(8000).div(10000)), 18)} SDT\n\n` +
+        `确认发送交易吗？`;
+
+      if (!window.confirm(confirmMsg)) {
+        setAlert("warn", "已取消发送。");
+        return;
+      }
+
+      // 获取 signer
+      signer = provider.getSigner();
+      const writableContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+      const paramsStruct = {
+        userAddress: v.userAddr,
+        pointOrderId: v.orderId,
+        orderTokenAmount: v.wei
+      };
+
+      const tx = await writableContract.mintPointDepositPrecise(paramsStruct);
+      addHistory("已发送交易", `${v.rawAmount} SDT -> ${shortAddr(v.userAddr)}，订单 ${v.orderId}`, tx.hash);
+      setAlert("ok", `交易已发送，等待确认... 哈希：${tx.hash}`);
+
+      const receipt = await tx.wait();
+      if (receipt.status === 1) {
+        const msg = `铸造成功：${v.rawAmount} SDT（用户实收 ${ethers.utils.formatUnits(v.wei.mul(8000).div(10000), 18)} SDT），订单 ${v.orderId}`;
+        setAlert("ok", msg);
+        addHistory("铸造成功", msg, tx.hash);
+        pointOrderIdInput.value = ""; // 成功后清空订单号防重复
+        refreshReadyState();
+      } else {
+        setAlert("err", "交易已上链但执行失败（status = 0）。");
+        addHistory("铸造失败", `交易 status=0，订单 ${v.orderId}`, tx.hash);
+      }
+    } catch (err) {
+      console.error(err);
+      let msg = err && err.message ? err.message : String(err);
+      if (err && err.code === 4001) {
+        msg = "你在钱包中取消了交易。";
+      } else if (err && err.data && err.data.message) {
+        msg = err.data.message;
+      } else if (err && err.reason) {
+        msg = err.reason;
+      }
+      setAlert("err", "铸造失败：" + msg);
+      addHistory("铸造失败", msg);
+    } finally {
+      mintBtn.textContent = "确认并铸造";
+      precheckBtn.disabled = false;
+      refreshReadyState();
+    }
+  }
+
+  // ================== 事件绑定 ==================
+  connectBtn.addEventListener("click", async () => {
+    try {
+      await switchToWalletAccount();
+    } catch (err) {
+      setAlert("err", err.message || String(err));
+    }
+  });
+
+  fillSelfBtn.addEventListener("click", () => {
+    if (currentAccount) {
+      userAddressInput.value = currentAccount;
+      refreshReadyState();
+    }
+  });
+
+  [userAddressInput, pointOrderIdInput, amountInput].forEach(el => {
+    el.addEventListener("input", refreshReadyState);
+    el.addEventListener("change", refreshReadyState);
+  });
+
+  precheckBtn.addEventListener("click", async () => {
+    precheckBtn.disabled = true;
+    await runPrecheck(false);
+    precheckBtn.disabled = false;
+  });
+
+  mintBtn.addEventListener("click", executeMint);
+
+  clearBtn.addEventListener("click", () => {
+    userAddressInput.value = "";
+    pointOrderIdInput.value = "";
+    amountInput.value = "";
+    setAlert("", "");
+    refreshReadyState();
+  });
+
+  // 钱包事件
+  if (window.ethereum) {
+    window.ethereum.on("accountsChanged", async (accounts) => {
+      currentAccount = accounts && accounts.length ? accounts[0] : null;
+      await refreshAccountAndRole();
+    });
+    window.ethereum.on("chainChanged", async () => {
+      // 重新初始化
+      try {
+        await initProviderAndContract();
+      } catch (e) {
+        setAlert("err", e.message || String(e));
+      }
+    });
+  } else {
+    setAlert("warn", "未检测到 window.ethereum。请安装 MetaMask 等钱包，或在钱包内置浏览器中打开本页面。");
+  }
+
+  // 初始化 UI
+  connectBtn.addEventListener("click", () => {}, { passive: true });
+  updatePreview();
+  refreshReadyState();
+
+  // 如果页面打开时已经授权过钱包，可自动读取
+  if (window.ethereum && window.ethers) {
+    initProviderAndContract().catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
